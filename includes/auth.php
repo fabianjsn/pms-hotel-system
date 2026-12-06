@@ -1,18 +1,96 @@
 <?php
 /**
- * Autentikasi, Helper Format, dan Logika Anti-Double-Booking
+ * Autentikasi, Keamanan Session/CSRF, Validasi Input, dan Logika Anti-Double-Booking
  * The Alana Hotel Bali — Core PMS
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
+    http_response_code(403);
+    exit('Forbidden');
 }
 
 require_once __DIR__ . '/../config/database.php';
 
+// Security Headers
+if (!headers_sent()) {
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+}
+
+// Konfigurasi Session Aman
+if (session_status() === PHP_SESSION_NONE) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+// Idle Session Timeout (60 menit)
+const PMS_SESSION_TIMEOUT = 3600;
+if (isset($_SESSION['pms_last_activity']) && (time() - (int)$_SESSION['pms_last_activity']) > PMS_SESSION_TIMEOUT) {
+    $_SESSION = [];
+    session_destroy();
+    session_start();
+}
+$_SESSION['pms_last_activity'] = time();
+
 function e(?string $value): string
 {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['pms_csrf_token'])) {
+        $_SESSION['pms_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['pms_csrf_token'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
+}
+
+function verify_csrf(): void
+{
+    $token = (string)($_POST['csrf_token'] ?? '');
+    $expected = (string)($_SESSION['pms_csrf_token'] ?? '');
+    if ($token === '' || $expected === '' || !hash_equals($expected, $token)) {
+        http_response_code(403);
+        set_flash('error', 'Sesi formulir tidak valid atau telah kedaluwarsa. Silakan muat ulang halaman dan coba lagi.');
+        $target = strtok($_SERVER['REQUEST_URI'] ?? 'index.php', '?') ?: 'index.php';
+        header('Location: ' . basename($target));
+        exit;
+    }
+}
+
+function is_valid_date(string $date): bool
+{
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return false;
+    }
+    $dt = DateTime::createFromFormat('Y-m-d', $date);
+    return $dt !== false && $dt->format('Y-m-d') === $date;
+}
+
+function sanitize_enum(string $value, array $allowed, string $default): string
+{
+    return in_array($value, $allowed, true) ? $value : $default;
 }
 
 function current_user(): ?array
@@ -22,12 +100,33 @@ function current_user(): ?array
 
 function require_login(): array
 {
-    $user = current_user();
-    if (!$user) {
+    $sessionUser = current_user();
+    if (!$sessionUser || empty($sessionUser['id'])) {
         header('Location: login.php');
         exit;
     }
-    return $user;
+
+    // Re-validasi status aktif & role user langsung dari database
+    $pdo = get_db();
+    $stmt = $pdo->prepare('SELECT id, nama, username, role, is_active FROM users WHERE id = ? LIMIT 1');
+    $stmt->execute([(int)$sessionUser['id']]);
+    $dbUser = $stmt->fetch();
+
+    if (!$dbUser || (int)$dbUser['is_active'] !== 1) {
+        $_SESSION = [];
+        session_destroy();
+        header('Location: login.php');
+        exit;
+    }
+
+    $_SESSION['pms_user'] = [
+        'id'       => (int)$dbUser['id'],
+        'nama'     => $dbUser['nama'],
+        'username' => $dbUser['username'],
+        'role'     => $dbUser['role'],
+    ];
+
+    return $_SESSION['pms_user'];
 }
 
 function require_role(array $allowedRoles): array
@@ -105,6 +204,9 @@ function initials(string $name): string
 
 function calculate_nights(string $checkin, string $checkout): int
 {
+    if (!is_valid_date($checkin) || !is_valid_date($checkout)) {
+        return 1;
+    }
     $d1 = new DateTime($checkin);
     $d2 = new DateTime($checkout);
     $diff = (int)$d1->diff($d2)->format('%r%a');
@@ -142,7 +244,7 @@ function check_room_availability(
     ?int $ignoreReservationId = null,
     bool $requireCleanNow = false
 ): array {
-    if ($checkin === '' || $checkout === '' || $checkout <= $checkin) {
+    if (!is_valid_date($checkin) || !is_valid_date($checkout) || $checkout <= $checkin) {
         return [
             'available' => false,
             'reason'    => 'Tanggal Check-Out harus lebih besar dari tanggal Check-In (minimal 1 malam).',
@@ -226,7 +328,7 @@ function check_room_availability(
  */
 function get_available_rooms(PDO $pdo, string $checkin, string $checkout, bool $onlyVc = false): array
 {
-    if ($checkin === '' || $checkout === '' || $checkout <= $checkin) {
+    if (!is_valid_date($checkin) || !is_valid_date($checkout) || $checkout <= $checkin) {
         return [];
     }
 

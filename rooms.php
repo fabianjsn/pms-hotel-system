@@ -6,6 +6,7 @@ $user = require_role(['admin', 'resepsionis']);
 $pdo = get_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save_room') {
@@ -14,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $typeId  = (int)($_POST['room_type_id'] ?? 0);
         $lantai  = max(1, (int)($_POST['lantai'] ?? 1));
         $ext     = trim($_POST['ext_telepon'] ?? '');
-        $status  = $_POST['status'] ?? 'VC';
+        $status  = sanitize_enum($_POST['status'] ?? 'VC', ['VC', 'OCC', 'VD', 'OOO'], 'VC');
         $catatan = trim($_POST['catatan'] ?? '');
 
         if ($nomor === '' || $typeId <= 0 || $ext === '') {
@@ -31,7 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     set_flash('success', "Kamar {$nomor} berhasil ditambahkan ke inventori hotel.");
                 }
             } catch (PDOException $e) {
-                set_flash('error', 'Gagal menyimpan kamar (pastikan nomor kamar tidak duplikat): ' . $e->getMessage());
+                log_app_error('SAVE_ROOM', $e);
+                set_flash('error', 'Gagal menyimpan kamar. Pastikan nomor kamar belum digunakan.');
             }
         }
         header('Location: rooms.php?tab=kamar');
@@ -39,11 +41,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'delete_room') {
+        if (!is_role('admin')) {
+            set_flash('error', 'Hanya Administrator yang berhak menghapus unit kamar.');
+            header('Location: rooms.php?tab=kamar');
+            exit;
+        }
         $id = (int)($_POST['id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM rooms WHERE id = ?')->execute([$id]);
             set_flash('success', 'Unit kamar berhasil dihapus.');
         } catch (PDOException $e) {
+            log_app_error('DELETE_ROOM', $e);
             set_flash('error', 'Kamar tidak dapat dihapus karena masih memiliki riwayat reservasi.');
         }
         header('Location: rooms.php?tab=kamar');
@@ -147,9 +155,10 @@ render_layout_start(
                 <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold <?= $badge ?>"><?= e($rm['status']) ?></span></td>
                 <td class="px-5 py-3.5 text-right">
                   <div class="inline-flex items-center gap-1.5">
-                    <button type="button" onclick='openRoomModal(<?= json_encode($rm, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Edit</button>
+                    <button type="button" onclick='openRoomModal(<?= json_encode($rm, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)' class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Edit</button>
                     <?php if (is_role('admin') && $rm['status'] !== 'OCC'): ?>
                       <form method="POST" action="rooms.php" class="inline" onsubmit="return confirm('Hapus unit kamar <?= e($rm['nomor_kamar']) ?>?')">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="action" value="delete_room">
                         <input type="hidden" name="id" value="<?= (int)$rm['id'] ?>">
                         <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Hapus</button>
@@ -178,7 +187,7 @@ render_layout_start(
             <p class="text-sm text-slate-600"><?= e($rt['deskripsi'] ?: '-') ?></p>
           </div>
           <div class="flex justify-end pt-3 border-t border-slate-100">
-            <button type="button" onclick='openTypeModal(<?= json_encode($rt, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="px-3.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">
+            <button type="button" onclick='openTypeModal(<?= json_encode($rt, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)' class="px-3.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">
               Ubah Tarif &amp; Detail
             </button>
           </div>
@@ -195,6 +204,7 @@ render_layout_start(
         <button type="button" onclick="document.getElementById('room-modal').classList.add('hidden')" class="text-slate-300 hover:text-white"><span class="material-symbols-outlined">close</span></button>
       </header>
       <form method="POST" action="rooms.php" class="p-6 flex flex-col gap-3">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_room">
         <input type="hidden" name="id" id="rm-id" value="0">
 
@@ -255,6 +265,7 @@ render_layout_start(
         <button type="button" onclick="document.getElementById('type-modal').classList.add('hidden')" class="text-slate-300 hover:text-white"><span class="material-symbols-outlined">close</span></button>
       </header>
       <form method="POST" action="rooms.php" class="p-6 flex flex-col gap-3">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_type">
         <input type="hidden" name="id" id="tp-id" value="0">
 

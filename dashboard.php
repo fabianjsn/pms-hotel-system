@@ -7,6 +7,7 @@ $pdo = get_db();
 
 // Handle POST actions on Room Rack (Quick Check-In, Quick Mark Clean VC, Activate OOO -> VC)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'quick_checkin') {
@@ -16,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $noHp     = trim($_POST['no_hp'] ?? '');
         $checkin  = trim($_POST['tgl_checkin'] ?? '');
         $checkout = trim($_POST['tgl_checkout'] ?? '');
-        $sumber   = $_POST['sumber'] ?? 'Walk-In';
+        $sumber   = sanitize_enum($_POST['sumber'] ?? 'Walk-In', ['Walk-In', 'Direct', 'Traveloka', 'Tiket.com', 'Booking.com', 'Agoda'], 'Walk-In');
 
         if ($roomId <= 0 || $nama === '' || $nik === '' || $noHp === '') {
             set_flash('error', 'Data tamu (NIK, Nama Lengkap, dan No. HP) wajib diisi untuk Check-In.');
@@ -73,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            set_flash('error', 'Gagal memproses Check-In: ' . $e->getMessage());
+            log_app_error('QUICK_CHECKIN', $e);
+            set_flash('error', 'Terjadi kesalahan saat memproses Check-In. Silakan coba lagi.');
         }
         header('Location: dashboard.php');
         exit;
@@ -464,7 +466,7 @@ render_layout_start(
                       "nomor" => $r["nomor_kamar"],
                       "tipe" => $r["nama_tipe"],
                       "harga" => (float)$r["harga_per_malam"]
-                  ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+                  ], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'
                   class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5">
                   <span class="material-symbols-outlined text-[16px]">login</span>
                   <span>Check-In Tamu</span>
@@ -477,6 +479,7 @@ render_layout_start(
                 </a>
               <?php elseif ($r['status'] === 'VD'): ?>
                 <form method="POST" action="dashboard.php">
+                  <?= csrf_field() ?>
                   <input type="hidden" name="action" value="mark_vc">
                   <input type="hidden" name="room_id" value="<?= $rid ?>">
                   <button type="submit" class="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5">
@@ -486,6 +489,7 @@ render_layout_start(
                 </form>
               <?php else: ?>
                 <form method="POST" action="dashboard.php">
+                  <?= csrf_field() ?>
                   <input type="hidden" name="action" value="mark_vc">
                   <input type="hidden" name="room_id" value="<?= $rid ?>">
                   <button type="submit" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5">
@@ -563,6 +567,7 @@ render_layout_start(
       </header>
 
       <form method="POST" action="dashboard.php" class="p-6 flex flex-col gap-4">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="quick_checkin">
         <input type="hidden" name="room_id" id="ci-room-id">
 

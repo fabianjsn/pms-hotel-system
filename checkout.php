@@ -13,6 +13,7 @@ if ($resId <= 0) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
     $chargeTel = max(0, (float)($_POST['charge_telepon'] ?? 0));
     $chargeEtc = max(0, (float)($_POST['charge_lainnya'] ?? 0));
@@ -55,7 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                set_flash('error', 'Gagal memproses Check-Out: ' . $e->getMessage());
+                log_app_error('COMPLETE_CHECKOUT', $e);
+                set_flash('error', 'Gagal memproses Check-Out. Silakan coba lagi.');
             }
         }
     }
@@ -153,6 +155,7 @@ render_layout_start(
 
       <!-- Tabel Rincian Tagihan -->
       <form method="POST" action="checkout.php?id=<?= $resId ?>" class="flex flex-col gap-6">
+        <?= csrf_field() ?>
         <input type="hidden" name="reservation_id" value="<?= $resId ?>">
 
         <div class="overflow-x-auto">

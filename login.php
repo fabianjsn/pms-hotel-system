@@ -9,34 +9,62 @@ if (current_user()) {
 $error = '';
 $usernameVal = '';
 
+// Rate limiting sederhana berbasis session (maks 5 percobaan gagal per 5 menit)
+$maxAttempts = 5;
+$lockSeconds = 300;
+$attempts = (int)($_SESSION['login_attempts'] ?? 0);
+$lockUntil = (int)($_SESSION['login_lock_until'] ?? 0);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = trim($_POST['username'] ?? '');
-    $password = (string)($_POST['password'] ?? '');
-    $usernameVal = $username;
+    verify_csrf();
 
-    if ($username === '' || $password === '') {
-        $error = 'Username dan password wajib diisi.';
+    if ($lockUntil > time()) {
+        $waitMin = (int)ceil(($lockUntil - time()) / 60);
+        $error = "Terlalu banyak percobaan login gagal. Silakan coba lagi dalam {$waitMin} menit.";
     } else {
-        $pdo = get_db();
-        $stmt = $pdo->prepare('SELECT id, nama, username, password, role, is_active FROM users WHERE username = ? LIMIT 1');
-        $stmt->execute([$username]);
-        $user = $stmt->fetch();
+        if ($lockUntil !== 0 && $lockUntil <= time()) {
+            $_SESSION['login_attempts'] = 0;
+            $_SESSION['login_lock_until'] = 0;
+            $attempts = 0;
+        }
 
-        if (!$user || !password_verify($password, $user['password'])) {
-            $error = 'Username atau password salah.';
-        } elseif ((int)$user['is_active'] !== 1) {
-            $error = 'Akun Anda sedang dinonaktifkan oleh Administrator.';
+        $username = trim($_POST['username'] ?? '');
+        $password = (string)($_POST['password'] ?? '');
+        $usernameVal = $username;
+
+        if ($username === '' || $password === '') {
+            $error = 'Username dan password wajib diisi.';
         } else {
-            session_regenerate_id(true);
-            $_SESSION['pms_user'] = [
-                'id'       => (int)$user['id'],
-                'nama'     => $user['nama'],
-                'username' => $user['username'],
-                'role'     => $user['role'],
-            ];
-            set_flash('success', "Selamat datang kembali, {$user['nama']} ({$user['role']})!");
-            header('Location: index.php');
-            exit;
+            $pdo = get_db();
+            $stmt = $pdo->prepare('SELECT id, nama, username, password, role, is_active FROM users WHERE username = ? LIMIT 1');
+            $stmt->execute([$username]);
+            $user = $stmt->fetch();
+
+            if (!$user || !password_verify($password, $user['password'])) {
+                $attempts++;
+                $_SESSION['login_attempts'] = $attempts;
+                if ($attempts >= $maxAttempts) {
+                    $_SESSION['login_lock_until'] = time() + $lockSeconds;
+                    $error = 'Terlalu banyak percobaan login gagal. Akun dikunci sementara selama 5 menit.';
+                } else {
+                    $error = 'Username atau password salah.';
+                }
+            } elseif ((int)$user['is_active'] !== 1) {
+                $error = 'Akun Anda sedang dinonaktifkan oleh Administrator.';
+            } else {
+                $_SESSION['login_attempts'] = 0;
+                $_SESSION['login_lock_until'] = 0;
+                session_regenerate_id(true);
+                $_SESSION['pms_user'] = [
+                    'id'       => (int)$user['id'],
+                    'nama'     => $user['nama'],
+                    'username' => $user['username'],
+                    'role'     => $user['role'],
+                ];
+                set_flash('success', "Selamat datang kembali, {$user['nama']} ({$user['role']})!");
+                header('Location: index.php');
+                exit;
+            }
         }
     }
 }
@@ -116,6 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
 
       <form method="POST" action="login.php" class="flex flex-col gap-4">
+        <?= csrf_field() ?>
         <label class="flex flex-col gap-1.5">
           <span class="text-sm font-semibold text-slate-700">Username</span>
           <div class="relative">

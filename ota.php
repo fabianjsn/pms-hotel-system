@@ -6,6 +6,7 @@ $user = require_role(['admin', 'resepsionis']);
 $pdo = get_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'sync_all') {
@@ -34,6 +35,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $chStmt = $pdo->prepare('SELECT * FROM ota_channels WHERE id = ?');
         $chStmt->execute([$channelId]);
         $channel = $chStmt->fetch();
+
+        if ($namaTamu === '') {
+            set_flash('error', 'Nama tamu wajib diisi.');
+            header('Location: ota.php');
+            exit;
+        }
 
         if (!$channel || $channel['status_koneksi'] !== 'Connected') {
             set_flash('error', 'Channel OTA tidak aktif atau sedang Paused.');
@@ -81,7 +88,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            set_flash('error', 'Gagal memproses booking OTA: ' . $e->getMessage());
+            log_app_error('OTA_BOOKING', $e);
+            set_flash('error', 'Gagal memproses booking OTA. Silakan coba lagi.');
         }
         header('Location: ota.php');
         exit;
@@ -118,6 +126,7 @@ render_layout_start(
 
   <div class="flex flex-wrap items-center justify-between gap-3">
     <form method="POST" action="ota.php">
+      <?= csrf_field() ?>
       <input type="hidden" name="action" value="sync_all">
       <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">
         <span class="material-symbols-outlined text-lg">sync</span>
@@ -198,6 +207,7 @@ render_layout_start(
 
         <footer class="px-5 pb-4">
           <form method="POST" action="ota.php">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="toggle_channel">
             <input type="hidden" name="channel_id" value="<?= (int)$ch['id'] ?>">
             <button type="submit" class="w-full py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">
@@ -261,6 +271,7 @@ render_layout_start(
         <button type="button" onclick="document.getElementById('ota-sim-modal').classList.add('hidden')" class="text-slate-300 hover:text-white"><span class="material-symbols-outlined">close</span></button>
       </header>
       <form method="POST" action="ota.php" class="p-6 flex flex-col gap-3">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="simulate_ota_booking">
         <label class="flex flex-col gap-1">
           <span class="text-xs font-semibold text-slate-700">Channel OTA</span>

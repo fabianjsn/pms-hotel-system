@@ -6,6 +6,7 @@ $user = require_role(['admin', 'resepsionis']);
 $pdo = get_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'create_reservation') {
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $checkout = trim($_POST['tgl_checkout'] ?? '');
         $roomId   = (int)($_POST['room_id'] ?? 0);
         $status   = ($_POST['status'] ?? 'Booked') === 'Checked-In' ? 'Checked-In' : 'Booked';
-        $sumber   = $_POST['sumber'] ?? 'Direct';
+        $sumber   = sanitize_enum($_POST['sumber'] ?? 'Direct', ['Walk-In', 'Direct', 'Traveloka', 'Tiket.com', 'Booking.com', 'Agoda'], 'Direct');
         $catatan  = trim($_POST['catatan_tamu'] ?? '');
 
         if ($nik === '' || $nama === '' || $noHp === '' || $roomId <= 0) {
@@ -80,7 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            set_flash('error', 'Terjadi kesalahan saat menyimpan reservasi: ' . $e->getMessage());
+            log_app_error('CREATE_RESERVATION', $e);
+            set_flash('error', 'Terjadi kesalahan saat menyimpan reservasi. Silakan coba lagi.');
         }
         header('Location: reservations.php');
         exit;
@@ -117,7 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            set_flash('error', 'Gagal memproses Check-In: ' . $e->getMessage());
+            log_app_error('CHECKIN_BOOKED', $e);
+            set_flash('error', 'Gagal memproses Check-In. Silakan coba lagi.');
         }
         header('Location: reservations.php');
         exit;
@@ -182,6 +185,7 @@ render_layout_start(
   <section class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 
     <form id="reservation-form" method="POST" action="reservations.php" class="xl:col-span-8 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm flex flex-col gap-6">
+      <?= csrf_field() ?>
       <input type="hidden" name="action" value="create_reservation">
 
       <!-- Bagian 1: Identitas Tamu -->
@@ -419,11 +423,13 @@ render_layout_start(
                   <div class="inline-flex items-center gap-1.5">
                     <?php if ($res['status'] === 'Booked'): ?>
                       <form method="POST" action="reservations.php" class="inline">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="action" value="checkin_booked">
                         <input type="hidden" name="reservation_id" value="<?= (int)$res['id'] ?>">
                         <button type="submit" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Check-In</button>
                       </form>
                       <form method="POST" action="reservations.php" class="inline" onsubmit="return confirm('Batalkan reservasi <?= e($res['kode_booking']) ?>?')">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="action" value="cancel_booking">
                         <input type="hidden" name="reservation_id" value="<?= (int)$res['id'] ?>">
                         <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Batal</button>

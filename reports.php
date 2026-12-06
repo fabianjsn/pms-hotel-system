@@ -7,6 +7,12 @@ $pdo = get_db();
 
 $startDate = trim($_GET['start'] ?? '2026-11-01');
 $endDate   = trim($_GET['end'] ?? date('Y-m-d'));
+if (!is_valid_date($startDate)) {
+    $startDate = '2026-11-01';
+}
+if (!is_valid_date($endDate)) {
+    $endDate = date('Y-m-d');
+}
 if ($endDate < $startDate) {
     $endDate = $startDate;
 }

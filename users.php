@@ -6,6 +6,7 @@ $currentUser = require_role(['admin']);
 $pdo = get_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save_user') {
@@ -16,10 +17,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $role     = $_POST['role'] ?? 'resepsionis';
         $active   = isset($_POST['is_active']) ? 1 : 0;
 
+        if ($id === (int)$currentUser['id']) {
+            $role = $currentUser['role'];
+            $active = 1;
+        }
+
         if ($nama === '' || $username === '' || !in_array($role, ['admin', 'resepsionis', 'housekeeping'], true)) {
             set_flash('error', 'Nama, username, dan role wajib valid.');
         } elseif ($id === 0 && strlen($password) < 6) {
             set_flash('error', 'Password user baru minimal 6 karakter.');
+        } elseif ($id > 0 && $password !== '' && strlen($password) < 6) {
+            set_flash('error', 'Password baru minimal 6 karakter.');
         } else {
             try {
                 if ($id > 0) {
@@ -39,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     set_flash('success', "User baru {$username} ({$role}) berhasil ditambahkan.");
                 }
             } catch (PDOException $e) {
-                set_flash('error', 'Gagal menyimpan user (username mungkin sudah dipakai): ' . $e->getMessage());
+                log_app_error('SAVE_USER', $e);
+                set_flash('error', 'Gagal menyimpan user. Pastikan username belum digunakan.');
             }
         }
         header('Location: users.php');
@@ -172,9 +181,10 @@ render_layout_start(
               </td>
               <td class="px-5 py-3.5 text-right">
                 <div class="inline-flex items-center gap-1.5">
-                  <button type="button" onclick='openUserModal(<?= json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Edit</button>
+                  <button type="button" onclick='openUserModal(<?= json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)' class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Edit</button>
                   <?php if ((int)$u['id'] !== (int)$currentUser['id']): ?>
                     <form method="POST" action="users.php" class="inline" onsubmit="return confirm('Hapus user <?= e($u['username']) ?>?')">
+                      <?= csrf_field() ?>
                       <input type="hidden" name="action" value="delete_user">
                       <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
                       <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Hapus</button>
@@ -197,6 +207,7 @@ render_layout_start(
         <button type="button" onclick="document.getElementById('user-modal').classList.add('hidden')" class="text-slate-300 hover:text-white"><span class="material-symbols-outlined">close</span></button>
       </header>
       <form method="POST" action="users.php" class="p-6 flex flex-col gap-3">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_user">
         <input type="hidden" name="id" id="u-id" value="0">
 

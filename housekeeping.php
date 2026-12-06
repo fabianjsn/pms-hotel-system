@@ -6,6 +6,7 @@ $user = require_role(['admin', 'resepsionis', 'housekeeping']);
 $pdo = get_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
     $roomId = (int)($_POST['room_id'] ?? 0);
 
@@ -200,6 +201,7 @@ render_layout_start(
 
             <?php if ($r['status'] !== 'VC'): ?>
               <form method="POST" action="housekeeping.php" class="shrink-0">
+                <?= csrf_field() ?>
                 <input type="hidden" name="action" value="mark_vc">
                 <input type="hidden" name="room_id" value="<?= (int)$r['id'] ?>">
                 <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
@@ -259,6 +261,7 @@ render_layout_start(
         </button>
       </header>
       <form method="POST" action="housekeeping.php" class="p-6 flex flex-col gap-4">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="report_status">
         <label class="flex flex-col gap-1">
           <span class="text-xs font-semibold text-slate-700">Pilih Unit Kamar</span>

@@ -4,6 +4,23 @@
  * Host: localhost | User: root | Password: (kosong) | Database: pms
  */
 
+if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+// Nonaktifkan tampilan error ke browser untuk keamanan hosting publik; catat ke file log
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+error_reporting(E_ALL);
+
+$logDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'logs';
+if (!is_dir($logDir)) {
+    @mkdir($logDir, 0750, true);
+}
+ini_set('log_errors', '1');
+ini_set('error_log', $logDir . DIRECTORY_SEPARATOR . 'app.log');
+
 define('DB_HOST', 'localhost');
 define('DB_USER', 'root');
 define('DB_PASS', '');
@@ -15,6 +32,11 @@ define('HOTEL_TAGLINE', 'Resort & Convention Center • Seminyak');
 define('HOTEL_ADDRESS', 'Jl. Sunset Road No. 88, Seminyak, Bali 80361');
 define('HOTEL_PHONE', '(0361) 888-0199');
 define('HOTEL_EMAIL', 'reservations@alanahotelbali.com');
+
+function log_app_error(string $context, Throwable $e): void
+{
+    error_log(sprintf('[PMS ERROR][%s] %s in %s:%d', $context, $e->getMessage(), $e->getFile(), $e->getLine()));
+}
 
 function get_db(): PDO
 {
@@ -34,29 +56,26 @@ function get_db(): PDO
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
         return $pdo;
     } catch (PDOException $e) {
-        http_response_code(500);
-        $msg = htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        log_app_error('DB_CONNECT', $e);
+        http_response_code(503);
         echo <<<HTML
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Koneksi Database Gagal | The Alana Hotel Bali</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Layanan Tidak Tersedia | The Alana Hotel Bali</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; }
-    .card { max-width: 560px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45); }
-    h1 { margin: 0 0 8px; font-size: 20px; color: #fbbf24; }
-    p { color: #cbd5e1; line-height: 1.6; font-size: 14px; }
-    code { background: #0f172a; padding: 2px 6px; border-radius: 6px; color: #5eead4; font-size: 13px; }
-    .err { margin-top: 16px; padding: 12px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35); border-radius: 8px; color: #fca5a5; font-size: 12px; word-break: break-word; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: #f8fafc; color: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; }
+    .card { max-width: 460px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; box-shadow: 0 10px 25px -5px rgba(15,23,42,0.08); text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 18px; color: #0f172a; }
+    p { color: #475569; line-height: 1.6; font-size: 14px; margin: 0; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Koneksi ke Database <code>pms</code> Gagal</h1>
-    <p>Pastikan service <strong>MySQL</strong> di XAMPP berjalan, buat database bernama <code>pms</code>, lalu import file <code>database/pms.sql</code> melalui phpMyAdmin atau MySQL CLI.</p>
-    <p>Konfigurasi aktif: Host <code>localhost</code> • User <code>root</code> • Password <code>(kosong)</code> • DB <code>pms</code></p>
-    <div class="err">{$msg}</div>
+    <h1>Sistem Sedang Tidak Dapat Terhubung</h1>
+    <p>Koneksi ke layanan database mengalami gangguan sementara. Silakan hubungi administrator sistem atau coba beberapa saat lagi.</p>
   </div>
 </body>
 </html>

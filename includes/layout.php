@@ -3,6 +3,11 @@
  * Shared Layout Template — The Alana Hotel Bali Core PMS
  */
 
+if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 function render_head(string $pageTitle): void
 {
     $title = e($pageTitle) . ' | ' . HOTEL_NAME . ' PMS';
@@ -130,7 +135,7 @@ function render_layout_start(string $pageTitle, string $activeNav, string $heade
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-headline font-bold text-[15px] tracking-tight text-white truncate">The Alana Bali</span>
-              <span class="font-mono text-[11px] text-slate-400 truncate">PMS • DB: pms</span>
+              <span class="font-mono text-[11px] text-slate-400 truncate">Core PMS</span>
             </div>
           </a>
 
