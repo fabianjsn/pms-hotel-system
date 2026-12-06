@@ -4,7 +4,7 @@
 -- Catatan: Pastikan database `pms` sudah dibuat terlebih dahulu di MySQL/phpMyAdmin.
 -- ============================================================================
 
-USE pms;
+USE psnoefdd_pms;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
