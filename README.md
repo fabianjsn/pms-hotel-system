@@ -2,6 +2,10 @@
 
 Aplikasi manajemen operasional hotel berbasis web (**PHP + MySQL + Tailwind CSS**) untuk **The Alana Hotel Bali**, mencakup Front Office (Room Rack & Reservasi), Housekeeping, Manajemen Kamar & Tipe, Manajemen User (3 Role), Laporan Okupansi & Pendapatan, serta Integrasi OTA (Channel Manager).
 
+> [!IMPORTANT]
+> **Disclaimer Akademik:**
+> Proyek ini dibuat **semata-mata untuk memenuhi tugas kuliah** dan keperluan pembelajaran pengembangan sistem informasi perhotelan. Apabila terdapat kesamaan nama hotel, merek, atau entitas (*The Alana Hotel Bali*) maupun data lainnya dengan pihak nyata, hal tersebut **murni di luar pemahaman dan maksud pembuat**. Aplikasi ini tidak berafiliasi secara resmi dengan perusahaan atau jaringan hotel mana pun dan tidak digunakan untuk kepentingan komersial.
+
 ---
 
 ## Fitur Utama
