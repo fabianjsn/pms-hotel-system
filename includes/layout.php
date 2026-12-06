@@ -20,10 +20,11 @@ function render_head(string $pageTitle): void
       theme: {
         extend: {
           fontFamily: {
-            display: ['"Plus Jakarta Sans"', 'sans-serif'],
-            headline: ['"Plus Jakarta Sans"', 'sans-serif'],
-            body: ['"Instrument Sans"', 'sans-serif'],
-            mono: ['"Spline Sans Mono"', 'monospace'],
+            display: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'system-ui', 'sans-serif'],
+            headline: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'system-ui', 'sans-serif'],
+            body: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'system-ui', 'sans-serif'],
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'system-ui', 'sans-serif'],
+            mono: ['"SF Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
           },
           colors: {
             alana: {
@@ -36,12 +37,22 @@ function render_head(string $pageTitle): void
       }
     };
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
-    body { font-family: 'Instrument Sans', sans-serif; background-color: #F8FAFC; color: #0F172A; }
-    h1, h2, h3, .font-headline { font-family: 'Plus Jakarta Sans', sans-serif; }
-    .font-mono { font-family: 'Spline Sans Mono', monospace; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    h1, h2, h3, .font-headline {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      letter-spacing: -0.015em;
+    }
+    .font-mono {
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
     .material-symbols-outlined {
       display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
       overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
