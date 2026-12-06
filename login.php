@@ -49,12 +49,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <title>Login Core PMS | <?= e(HOTEL_NAME) ?></title>
   <link rel="icon" type="image/png" href="assets/logos/logo-alana-penida.png">
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
-    body { font-family: 'Instrument Sans', sans-serif; }
-    h1, h2, .font-headline { font-family: 'Plus Jakarta Sans', sans-serif; }
-    .font-mono { font-family: 'Spline Sans Mono', monospace; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    h1, h2, .font-headline {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      letter-spacing: -0.015em;
+    }
+    .font-mono {
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; vertical-align: middle; }
   </style>
 </head>
@@ -70,13 +78,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
         <div>
           <span class="inline-block px-3 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 text-xs font-semibold tracking-wide uppercase mb-3">
-            Core Property Management System
+            Property Management System
           </span>
           <h1 class="font-headline font-extrabold text-3xl leading-tight tracking-tight">
             <?= e(HOTEL_NAME) ?>
           </h1>
           <p class="mt-2 text-sm text-slate-300 leading-relaxed">
-            Sistem operasional terpadu untuk Front Office, Housekeeping, dan Manajemen Kamar dengan validasi anti-double-booking real-time.
+            Portal operasional internal untuk Front Office, Housekeeping, dan Manajemen Properti.
           </p>
         </div>
       </div>
@@ -87,17 +95,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <span><?= e(HOTEL_ADDRESS) ?></span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="material-symbols-outlined text-teal-300 text-base">database</span>
-          <span class="font-mono">Host: localhost • User: root • DB: pms</span>
+          <span class="material-symbols-outlined text-slate-300 text-base">call</span>
+          <span>Front Desk: <?= e(HOTEL_PHONE) ?></span>
         </div>
       </div>
     </section>
 
-    <!-- Panel Kanan: Form Login 3 Role -->
+    <!-- Panel Kanan: Form Login -->
     <section class="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center gap-6 bg-white">
       <div>
-        <h2 class="font-headline font-bold text-2xl text-slate-900">Masuk ke Dashboard</h2>
-        <p class="text-sm text-slate-500 mt-1">Masukkan username dan password staf hotel Anda.</p>
+        <h2 class="font-headline font-bold text-2xl text-slate-900">Login Staf</h2>
+        <p class="text-sm text-slate-500 mt-1">Silakan masuk menggunakan akun karyawan yang terdaftar.</p>
       </div>
 
       <?php if ($error !== ''): ?>
