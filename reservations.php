@@ -91,6 +91,152 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'create_group_reservation') {
+        $nik         = trim($_POST['nik'] ?? '');
+        $nama        = trim($_POST['nama_lengkap'] ?? '');
+        $noHp        = trim($_POST['no_hp'] ?? '');
+        $email       = trim($_POST['email'] ?? '');
+        $alamat      = trim($_POST['alamat'] ?? '');
+        $checkin     = trim($_POST['tgl_checkin'] ?? '');
+        $checkout    = trim($_POST['tgl_checkout'] ?? '');
+        $status      = ($_POST['status'] ?? 'Booked') === 'Checked-In' ? 'Checked-In' : 'Booked';
+        $sumber      = sanitize_enum($_POST['sumber'] ?? 'Direct', ['Walk-In', 'Direct', 'Traveloka', 'Tiket.com', 'Booking.com', 'Agoda'], 'Direct');
+        $isDnd       = isset($_POST['is_dnd']) ? 1 : 0;
+        $isIncognito = isset($_POST['is_incognito']) ? 1 : 0;
+        $catatan     = trim($_POST['catatan_tamu'] ?? '');
+        $assignMode  = ($_POST['assign_mode'] ?? 'auto') === 'manual' ? 'manual' : 'auto';
+        $groupQty    = max(1, min(100, (int)($_POST['group_qty'] ?? 1)));
+        $filterType  = (int)($_POST['group_room_type_id'] ?? 0);
+        $filterFloor = (int)($_POST['group_floor'] ?? 0);
+        $selectedIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['group_room_ids'] ?? [])), static fn($v) => $v > 0)));
+
+        if ($nik === '' || $nama === '' || $noHp === '') {
+            set_flash('error', 'NIK, Nama Lengkap PIC/Grup, dan No. HP wajib diisi.');
+            header('Location: reservations.php');
+            exit;
+        }
+
+        if (!is_valid_date($checkin) || !is_valid_date($checkout) || $checkout <= $checkin) {
+            set_flash('error', 'Tanggal Check-Out harus lebih besar dari tanggal Check-In (minimal 1 malam).');
+            header('Location: reservations.php');
+            exit;
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $requireClean = ($status === 'Checked-In');
+
+            $targetRoomIds = [];
+            if ($assignMode === 'manual') {
+                if (count($selectedIds) < 1) {
+                    $pdo->rollBack();
+                    set_flash('error', 'Pilih minimal 1 kamar pada daftar kamar Group Booking.');
+                    header('Location: reservations.php');
+                    exit;
+                }
+                $targetRoomIds = $selectedIds;
+            } else {
+                // Auto-assign available rooms matching optional type/floor filter
+                $statusClause = $requireClean ? "r.status = 'VC'" : "r.status != 'OOO'";
+                $autoSql = "
+                    SELECT r.id
+                    FROM rooms r
+                    WHERE {$statusClause}
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM reservations res
+                          WHERE res.room_id = r.id
+                            AND res.status IN ('Booked', 'Checked-In')
+                            AND res.tgl_checkin < :req_out
+                            AND res.tgl_checkout > :req_in
+                      )
+                ";
+                $autoParams = [':req_out' => $checkout, ':req_in' => $checkin];
+                if ($filterType > 0) {
+                    $autoSql .= ' AND r.room_type_id = :type_id';
+                    $autoParams[':type_id'] = $filterType;
+                }
+                if ($filterFloor > 0) {
+                    $autoSql .= ' AND r.lantai = :lantai';
+                    $autoParams[':lantai'] = $filterFloor;
+                }
+                $autoSql .= ' ORDER BY r.lantai ASC, r.nomor_kamar ASC LIMIT ' . (int)$groupQty . ' FOR UPDATE';
+                $autoStmt = $pdo->prepare($autoSql);
+                $autoStmt->execute($autoParams);
+                $targetRoomIds = array_map('intval', $autoStmt->fetchAll(PDO::FETCH_COLUMN));
+
+                if (count($targetRoomIds) < $groupQty) {
+                    $pdo->rollBack();
+                    set_flash('error', "Kamar tersedia tidak mencukupi untuk Group Booking ({$groupQty} kamar diminta, hanya " . count($targetRoomIds) . " kamar bebas bentrok ditemukan).");
+                    header('Location: reservations.php?checkin=' . urlencode($checkin) . '&checkout=' . urlencode($checkout));
+                    exit;
+                }
+            }
+
+            // Upsert PIC / Guest by NIK
+            $gStmt = $pdo->prepare('SELECT id FROM guests WHERE nik = ? LIMIT 1');
+            $gStmt->execute([$nik]);
+            $guestId = $gStmt->fetchColumn();
+            if ($guestId) {
+                $pdo->prepare('UPDATE guests SET nama_lengkap = ?, no_hp = ?, email = ?, alamat = ? WHERE id = ?')
+                    ->execute([$nama, $noHp, $email ?: null, $alamat ?: null, $guestId]);
+            } else {
+                $pdo->prepare('INSERT INTO guests (nik, nama_lengkap, no_hp, email, alamat) VALUES (?, ?, ?, ?, ?)')
+                    ->execute([$nik, $nama, $noHp, $email ?: null, $alamat ?: null]);
+                $guestId = (int)$pdo->lastInsertId();
+            }
+
+            $nights = calculate_nights($checkin, $checkout);
+            $groupNote = '[Group: ' . count($targetRoomIds) . ' Kamar]' . ($catatan !== '' ? ' ' . $catatan : '');
+            $assignedNumbers = [];
+
+            $lockStmt = $pdo->prepare('SELECT r.*, rt.harga_per_malam FROM rooms r JOIN room_types rt ON rt.id = r.room_type_id WHERE r.id = ? FOR UPDATE');
+            $insStmt = $pdo->prepare("
+                INSERT INTO reservations
+                (kode_booking, guest_id, room_id, user_id, tgl_checkin, tgl_checkout, jumlah_malam, harga_per_malam, pajak, total_bayar, status, sumber, is_dnd, is_incognito, catatan_tamu)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $occStmt = $pdo->prepare("UPDATE rooms SET status = 'OCC', catatan = NULL WHERE id = ?");
+
+            foreach ($targetRoomIds as $rid) {
+                $lockStmt->execute([$rid]);
+                $room = $lockStmt->fetch();
+
+                $avail = check_room_availability($pdo, $rid, $checkin, $checkout, null, $requireClean);
+                if (!$avail['available']) {
+                    $pdo->rollBack();
+                    set_flash('error', 'Group Booking dibatalkan: ' . $avail['reason']);
+                    header('Location: reservations.php?checkin=' . urlencode($checkin) . '&checkout=' . urlencode($checkout));
+                    exit;
+                }
+
+                $rate = (float)$room['harga_per_malam'];
+                $subtotal = $nights * $rate;
+                $tax = $subtotal * 0.10;
+                $total = $subtotal + $tax;
+                $kode = generate_booking_code($pdo);
+
+                $insStmt->execute([$kode, $guestId, $rid, $user['id'], $checkin, $checkout, $nights, $rate, $tax, $total, $status, $sumber, $isDnd, $isIncognito, $groupNote]);
+                if ($status === 'Checked-In') {
+                    $occStmt->execute([$rid]);
+                }
+                $assignedNumbers[] = $room['nomor_kamar'];
+            }
+
+            $pdo->commit();
+            $listStr = implode(', ', array_slice($assignedNumbers, 0, 12)) . (count($assignedNumbers) > 12 ? ', ...' : '');
+            set_flash('success', 'Group Booking berhasil! ' . count($assignedNumbers) . " kamar ({$listStr}) atas nama {$nama} disimpan dengan status {$status}.");
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            log_app_error('CREATE_GROUP_RESERVATION', $e);
+            set_flash('error', 'Terjadi kesalahan saat menyimpan Group Booking. Silakan coba lagi.');
+        }
+        header('Location: reservations.php');
+        exit;
+    }
+
     if ($action === 'checkin_booked') {
         $resId = (int)($_POST['reservation_id'] ?? 0);
         try {
@@ -138,6 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+
     if ($action === 'toggle_dnd') {
         $resId = (int)($_POST['reservation_id'] ?? 0);
         $pdo->prepare("UPDATE reservations SET is_dnd = IF(is_dnd = 1, 0, 1) WHERE id = ? AND status IN ('Booked', 'Checked-In')")
@@ -147,6 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+
     if ($action === 'toggle_incognito') {
         $resId = (int)($_POST['reservation_id'] ?? 0);
         $pdo->prepare("UPDATE reservations SET is_incognito = IF(is_incognito = 1, 0, 1) WHERE id = ? AND status IN ('Booked', 'Checked-In')")
@@ -155,6 +303,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: reservations.php');
         exit;
     }
+
 }
 
 $defaultIn  = trim($_GET['checkin'] ?? date('Y-m-d'));
@@ -164,6 +313,7 @@ if ($defaultOut <= $defaultIn) {
 }
 
 $availableRooms = get_available_rooms($pdo, $defaultIn, $defaultOut, false);
+$roomTypes = $pdo->query('SELECT id, nama_tipe, harga_per_malam FROM room_types ORDER BY harga_per_malam ASC')->fetchAll();
 $previewCode = generate_booking_code($pdo);
 
 $statusFilter = $_GET['filter_status'] ?? 'all';
@@ -207,7 +357,22 @@ render_layout_start(
 
     <form id="reservation-form" method="POST" action="reservations.php" class="xl:col-span-8 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm flex flex-col gap-6">
       <?= csrf_field() ?>
-      <input type="hidden" name="action" value="create_reservation">
+      <input type="hidden" name="action" id="form-action" value="create_reservation">
+
+      <!-- Mode Switcher: Single Room vs Group Booking -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+          <button type="button" id="mode-btn-single" onclick="setBookingMode('single')" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition-all flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">bed</span>
+            <span>Single Room</span>
+          </button>
+          <button type="button" id="mode-btn-group" onclick="setBookingMode('group')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">groups</span>
+            <span>Group Booking (Banyak Kamar)</span>
+          </button>
+        </div>
+        <span id="mode-hint" class="text-xs text-slate-500">Reservasi untuk 1 unit kamar</span>
+      </div>
 
       <!-- Bagian 1: Identitas Tamu -->
       <div class="flex flex-col gap-4">
@@ -266,7 +431,8 @@ render_layout_start(
             <input id="input-checkout" name="tgl_checkout" type="date" value="<?= e($defaultOut) ?>" required class="rounded-xl border-slate-300 bg-slate-50/50 px-3.5 py-2.5 font-mono text-sm focus:border-indigo-600 focus:ring-indigo-600">
           </label>
 
-          <label class="md:col-span-2 flex flex-col gap-1">
+          <!-- Panel Single Room -->
+          <label id="single-room-panel" class="md:col-span-2 flex flex-col gap-1">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold text-slate-700">Pilih Kamar Bebas Bentrok *</span>
               <span id="avail-status-text" class="text-[11px] font-semibold text-teal-700"><?= count($availableRooms) ?> kamar tersedia pada tanggal ini</span>
@@ -287,6 +453,72 @@ render_layout_start(
               <?php endif; ?>
             </select>
           </label>
+
+          <!-- Panel Group Booking (Auto-Assign / Pilih Kamar) -->
+          <div id="group-room-panel" class="hidden md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Pengaturan Kamar Group Booking</span>
+              <div class="flex items-center gap-4 text-xs font-semibold">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="assign_mode" value="auto" checked onchange="toggleAssignMode('auto')" class="text-[#2B4C7E] focus:ring-[#2B4C7E]">
+                  <span>Auto-Assign Kamar Kosong</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="assign_mode" value="manual" onchange="toggleAssignMode('manual')" class="text-[#2B4C7E] focus:ring-[#2B4C7E]">
+                  <span>Pilih Kamar Sendiri (Multi-Select)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Mode Auto-Assign -->
+            <div id="group-auto-box" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-semibold text-slate-700">Jumlah Kamar *</span>
+                <input id="group-qty" name="group_qty" type="number" min="1" max="100" value="5" oninput="updateSummary()" class="rounded-xl border-slate-300 bg-white px-3 py-2 font-mono text-sm">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-semibold text-slate-700">Filter Tipe Kamar</span>
+                <select id="group-type" name="group_room_type_id" onchange="updateSummary()" class="rounded-xl border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="0" data-harga="750000">Semua Tipe Kamar</option>
+                  <?php foreach ($roomTypes as $rt): ?>
+                    <option value="<?= (int)$rt['id'] ?>" data-harga="<?= (float)$rt['harga_per_malam'] ?>"><?= e($rt['nama_tipe']) ?> (<?= e(format_rupiah($rt['harga_per_malam'])) ?>)</option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-semibold text-slate-700">Prioritas Lantai</span>
+                <select name="group_floor" class="rounded-xl border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="0">Semua Lantai (Otomatis)</option>
+                  <?php for ($fl = 1; $fl <= 30; $fl++): ?>
+                    <option value="<?= $fl ?>">Lantai <?= $fl ?></option>
+                  <?php endfor; ?>
+                </select>
+              </label>
+            </div>
+
+            <!-- Mode Manual Multi-Select -->
+            <div id="group-manual-box" class="hidden flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <input id="group-room-search" type="search" placeholder="Cari nomor kamar / lantai (misal: 100 atau Deluxe)..." oninput="filterGroupRooms()" class="w-full sm:w-64 rounded-lg border-slate-300 bg-white px-3 py-1.5 text-xs">
+                <div class="flex items-center gap-2">
+                  <span id="group-selected-count" class="font-mono text-xs font-bold text-[#1B3F7B]">0 kamar dipilih</span>
+                  <button type="button" onclick="clearGroupSelection()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline">Bersihkan</button>
+                </div>
+              </div>
+              <div id="group-room-list" class="max-h-56 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 p-2 rounded-xl border border-slate-200 bg-white">
+                <?php foreach ($availableRooms as $ar): ?>
+                  <label class="group-room-item flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs"
+                    data-search="<?= e(strtolower($ar['nomor_kamar'] . ' ' . $ar['nama_tipe'] . ' lt' . $ar['lantai'])) ?>">
+                    <input type="checkbox" name="group_room_ids[]" value="<?= (int)$ar['id'] ?>" data-harga="<?= (float)$ar['harga_per_malam'] ?>" onchange="updateSummary()" class="group-room-cb rounded border-slate-300 text-[#2B4C7E]">
+                    <div class="min-w-0">
+                      <div class="font-mono font-bold text-slate-900"><?= e($ar['nomor_kamar']) ?> <span class="text-[10px] font-normal text-slate-400">Lt.<?= (int)$ar['lantai'] ?></span></div>
+                      <div class="text-[10px] text-slate-500 truncate"><?= e($ar['nama_tipe']) ?></div>
+                    </div>
+                  </label>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          </div>
 
           <label class="flex flex-col gap-1">
             <span class="text-xs font-semibold text-slate-700">Status Awal Reservasi</span>
@@ -533,21 +765,89 @@ render_layout_start(
     const elKamar = document.getElementById('input-kamar');
     const elStatus = document.getElementById('input-status');
     const elAvailText = document.getElementById('avail-status-text');
+    let bookingMode = 'single';
+    let assignMode = 'auto';
+
+    function setBookingMode(mode) {
+      bookingMode = mode;
+      const isGroup = mode === 'group';
+      document.getElementById('form-action').value = isGroup ? 'create_group_reservation' : 'create_reservation';
+      document.getElementById('single-room-panel').classList.toggle('hidden', isGroup);
+      document.getElementById('group-room-panel').classList.toggle('hidden', !isGroup);
+      elKamar.required = !isGroup;
+
+      document.getElementById('mode-btn-single').className = !isGroup
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition-all flex items-center gap-1.5'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5';
+      document.getElementById('mode-btn-group').className = isGroup
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition-all flex items-center gap-1.5'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5';
+      document.getElementById('mode-hint').textContent = isGroup
+        ? 'Auto-assign kamar kosong atau pilih beberapa kamar sekaligus'
+        : 'Reservasi untuk 1 unit kamar';
+      updateSummary();
+    }
+
+    function toggleAssignMode(mode) {
+      assignMode = mode;
+      document.getElementById('group-auto-box').classList.toggle('hidden', mode !== 'auto');
+      const manBox = document.getElementById('group-manual-box');
+      manBox.classList.toggle('hidden', mode !== 'manual');
+      manBox.classList.toggle('flex', mode === 'manual');
+      updateSummary();
+    }
+
+    function filterGroupRooms() {
+      const q = (document.getElementById('group-room-search').value || '').trim().toLowerCase();
+      document.querySelectorAll('.group-room-item').forEach(el => {
+        el.classList.toggle('hidden', q !== '' && !el.dataset.search.includes(q));
+      });
+    }
+
+    function clearGroupSelection() {
+      document.querySelectorAll('.group-room-cb').forEach(cb => { cb.checked = false; });
+      updateSummary();
+    }
 
     function updateSummary() {
-      const opt = elKamar.options[elKamar.selectedIndex];
-      const harga = Number(opt?.dataset?.harga || 0);
-      const nomor = opt?.dataset?.nomor || '-';
-      const tipe = opt?.dataset?.tipe || '';
       const dIn = new Date(elIn.value);
       const dOut = new Date(elOut.value);
       const nights = Math.max(1, Math.round((dOut - dIn) / 86400000) || 1);
-      const subtotal = nights * harga;
+
+      let subtotal = 0;
+      let labelKamar = 'Tidak ada';
+      let labelTarif = 'Rp 0';
+
+      if (bookingMode === 'single') {
+        const opt = elKamar.options[elKamar.selectedIndex];
+        const harga = Number(opt?.dataset?.harga || 0);
+        const nomor = opt?.dataset?.nomor || '-';
+        const tipe = opt?.dataset?.tipe || '';
+        subtotal = nights * harga;
+        labelKamar = nomor !== '-' ? `${nomor} • ${tipe}` : 'Tidak ada';
+        labelTarif = 'Rp ' + harga.toLocaleString('id-ID');
+      } else if (assignMode === 'auto') {
+        const qty = Math.max(1, Number(document.getElementById('group-qty').value || 1));
+        const typeSel = document.getElementById('group-type');
+        const harga = Number(typeSel.options[typeSel.selectedIndex]?.dataset?.harga || 750000);
+        subtotal = qty * nights * harga;
+        labelKamar = `Group Auto (${qty} Kamar)`;
+        labelTarif = 'Est. Rp ' + harga.toLocaleString('id-ID') + '/kmr';
+      } else {
+        const checked = Array.from(document.querySelectorAll('.group-room-cb:checked'));
+        let sumRate = 0;
+        checked.forEach(cb => { sumRate += Number(cb.dataset.harga || 0); });
+        subtotal = nights * sumRate;
+        document.getElementById('group-selected-count').textContent = `${checked.length} kamar dipilih`;
+        labelKamar = `Group Manual (${checked.length} Kamar)`;
+        labelTarif = 'Rp ' + sumRate.toLocaleString('id-ID') + '/mlm';
+      }
+
       const pajak = Math.round(subtotal * 0.10);
       const total = subtotal + pajak;
 
-      document.getElementById('sum-kamar').textContent = nomor !== '-' ? `${nomor} • ${tipe}` : 'Tidak ada';
-      document.getElementById('sum-tarif').textContent = 'Rp ' + harga.toLocaleString('id-ID');
+      document.getElementById('sum-kamar').textContent = labelKamar;
+      document.getElementById('sum-tarif').textContent = labelTarif;
       document.getElementById('sum-malam').textContent = `${nights} Malam`;
       document.getElementById('sum-pajak').textContent = 'Rp ' + pajak.toLocaleString('id-ID');
       document.getElementById('sum-total').textContent = 'Rp ' + total.toLocaleString('id-ID');
@@ -557,9 +857,11 @@ render_layout_start(
       const checkin = elIn.value;
       const checkout = elOut.value;
       const onlyVc = elStatus.value === 'Checked-In' ? '1' : '0';
+      const groupList = document.getElementById('group-room-list');
 
       if (!checkin || !checkout || checkout <= checkin) {
         elKamar.innerHTML = '<option value="">Tanggal Check-Out harus lebih besar dari Check-In</option>';
+        groupList.innerHTML = '<div class="col-span-full text-xs text-rose-600 p-2">Tanggal Check-Out harus lebih besar dari Check-In.</div>';
         elAvailText.textContent = 'Rentang tanggal tidak valid';
         elAvailText.className = 'text-[11px] font-semibold text-rose-600';
         updateSummary();
@@ -571,6 +873,7 @@ render_layout_start(
         const data = await res.json();
         if (!data.ok || !data.rooms.length) {
           elKamar.innerHTML = '<option value="">Tidak ada kamar bebas bentrok pada tanggal tersebut</option>';
+          groupList.innerHTML = '<div class="col-span-full text-xs text-slate-500 p-2">Tidak ada kamar bebas bentrok pada tanggal tersebut.</div>';
           elAvailText.textContent = data.message || '0 kamar tersedia';
           elAvailText.className = 'text-[11px] font-semibold text-rose-600';
         } else {
@@ -580,6 +883,18 @@ render_layout_start(
               Kamar ${r.nomor_kamar} — ${r.nama_tipe} (Lt. ${r.lantai} • Rp ${p}/mlm • Status: ${r.status})
             </option>`;
           }).join('');
+
+          groupList.innerHTML = data.rooms.map(r => {
+            const searchStr = `${r.nomor_kamar} ${r.nama_tipe} lt${r.lantai}`.toLowerCase();
+            return `<label class="group-room-item flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs" data-search="${searchStr}">
+              <input type="checkbox" name="group_room_ids[]" value="${r.id}" data-harga="${r.harga_per_malam}" onchange="updateSummary()" class="group-room-cb rounded border-slate-300 text-[#2B4C7E]">
+              <div class="min-w-0">
+                <div class="font-mono font-bold text-slate-900">${r.nomor_kamar} <span class="text-[10px] font-normal text-slate-400">Lt.${r.lantai}</span></div>
+                <div class="text-[10px] text-slate-500 truncate">${r.nama_tipe}</div>
+              </div>
+            </label>`;
+          }).join('');
+
           elAvailText.textContent = `${data.rooms.length} kamar tersedia & bebas bentrok`;
           elAvailText.className = 'text-[11px] font-semibold text-teal-700';
         }
