@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <main class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-slate-200 bg-white">
 
     <!-- Panel Kiri: Identitas The Alana Hotel Bali -->
-    <section class="lg:col-span-5 bg-slate-900 text-white p-8 flex flex-col justify-between gap-8 relative overflow-hidden">
+    <section class="lg:col-span-5 bg-slate-800 text-white p-8 flex flex-col justify-between gap-8 relative overflow-hidden">
       <div class="relative z-10 flex flex-col gap-5">
         <div class="w-16 h-16 rounded-xl bg-white p-2 flex items-center justify-center shadow-sm">
           <img src="assets/logos/logo-alana-penida.png" alt="<?= e(HOTEL_NAME) ?>" class="w-full h-full object-contain">
@@ -166,7 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
         </label>
 
-        <button type="submit" class="mt-2 w-full py-3 px-4 rounded-xl bg-[#1B3F7B] hover:bg-[#153263] text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+        <button type="submit" class="mt-2 w-full py-3 px-4 rounded-xl bg-[#2B4C7E] hover:bg-[#223D66] text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2">
           <span>Masuk ke Sistem PMS</span>
           <span class="material-symbols-outlined text-lg">arrow_forward</span>
         </button>

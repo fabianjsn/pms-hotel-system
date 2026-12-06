@@ -140,7 +140,7 @@ render_layout_start(
         <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Filter</button>
       </form>
 
-      <button type="button" onclick="openUserModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">
+      <button type="button" onclick="openUserModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-sm font-semibold shadow-xs">
         <span class="material-symbols-outlined text-lg">person_add</span>
         <span>Tambah User</span>
       </button>

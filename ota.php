@@ -128,7 +128,7 @@ render_layout_start(
     <form method="POST" action="ota.php">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="sync_all">
-      <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">
+      <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-sm font-semibold shadow-xs">
         <span class="material-symbols-outlined text-lg">sync</span>
         <span>Sinkronisasi Semua OTA Aktif</span>
       </button>
@@ -145,23 +145,23 @@ render_layout_start(
     <?php
       $brandColors = [
           'TRV' => [
-              'bg'   => 'bg-sky-500',
-              'tag'  => 'bg-sky-100 text-sky-800',
+              'bg'   => 'bg-sky-300',
+              'tag'  => 'bg-sky-50 text-sky-700',
               'logo' => 'assets/logos/traveloka.png',
           ],
           'TKT' => [
-              'bg'   => 'bg-amber-400',
-              'tag'  => 'bg-amber-100 text-amber-800',
+              'bg'   => 'bg-amber-300',
+              'tag'  => 'bg-amber-50 text-amber-800',
               'logo' => 'assets/logos/tiket.svg',
           ],
           'BDC' => [
-              'bg'   => 'bg-blue-700',
-              'tag'  => 'bg-indigo-100 text-indigo-800',
+              'bg'   => 'bg-blue-400',
+              'tag'  => 'bg-blue-50 text-blue-700',
               'logo' => 'assets/logos/booking.svg',
           ],
           'AGD' => [
-              'bg'   => 'bg-rose-500',
-              'tag'  => 'bg-rose-100 text-rose-800',
+              'bg'   => 'bg-rose-300',
+              'tag'  => 'bg-rose-50 text-rose-700',
               'logo' => 'assets/logos/agoda.svg',
           ],
       ];

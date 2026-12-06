@@ -100,21 +100,21 @@ render_layout_start(
   <!-- Tab Switcher & Action -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2">
-      <a href="rooms.php?tab=kamar" class="px-4 py-2 rounded-lg text-sm font-bold transition-colors <?= $activeTab === 'kamar' ? 'bg-[#1B3F7B] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
+      <a href="rooms.php?tab=kamar" class="px-4 py-2 rounded-lg text-sm font-bold transition-colors <?= $activeTab === 'kamar' ? 'bg-[#2B4C7E] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
         Daftar Nomor Kamar (<?= count($rooms) ?>)
       </a>
-      <a href="rooms.php?tab=tipe" class="px-4 py-2 rounded-lg text-sm font-bold transition-colors <?= $activeTab === 'tipe' ? 'bg-[#1B3F7B] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
+      <a href="rooms.php?tab=tipe" class="px-4 py-2 rounded-lg text-sm font-bold transition-colors <?= $activeTab === 'tipe' ? 'bg-[#2B4C7E] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
         Master Tipe Kamar (<?= count($roomTypes) ?>)
       </a>
     </div>
 
     <?php if ($activeTab === 'kamar'): ?>
-      <button type="button" onclick="openRoomModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">
+      <button type="button" onclick="openRoomModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-sm font-semibold shadow-xs">
         <span class="material-symbols-outlined text-lg">add_circle</span>
         <span>Tambah Nomor Kamar</span>
       </button>
     <?php else: ?>
-      <button type="button" onclick="openTypeModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">
+      <button type="button" onclick="openTypeModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-sm font-semibold shadow-xs">
         <span class="material-symbols-outlined text-lg">add_circle</span>
         <span>Tambah Tipe Kamar</span>
       </button>

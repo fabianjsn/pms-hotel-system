@@ -88,7 +88,7 @@ render_layout_start(
         <input name="end" type="date" value="<?= e($endDate) ?>" class="rounded-xl border-slate-300 font-mono text-sm">
       </label>
       <div class="md:col-span-4 flex justify-end gap-2">
-        <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white text-sm font-semibold shadow-sm">Terapkan Periode</button>
+        <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white text-sm font-semibold shadow-xs">Terapkan Periode</button>
         <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold">Cetak</button>
       </div>
     </form>
@@ -96,7 +96,7 @@ render_layout_start(
 
   <!-- 4 Kartu KPI -->
   <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-    <article class="rounded-xl bg-slate-900 text-white p-5 shadow-sm">
+    <article class="rounded-xl bg-slate-800 text-white p-5 shadow-xs">
       <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Total Pendapatan</span>
       <div class="mt-2 font-headline font-extrabold text-2xl tabular-nums text-white"><?= e(format_rupiah($kpi['total_pendapatan'])) ?></div>
       <div class="mt-1 text-xs text-slate-400">Termasuk pajak &amp; charge kamar</div>
@@ -127,10 +127,10 @@ render_layout_start(
     <div class="flex flex-col gap-4">
       <?php
         $barColors = [
-            'bg-[#1B3F7B]',
-            'bg-emerald-600',
-            'bg-blue-600',
-            'bg-slate-600',
+            'bg-[#2B4C7E]',
+            'bg-emerald-500/80',
+            'bg-sky-500/80',
+            'bg-slate-400',
         ];
         foreach ($typeBreakdown as $idx => $tb):
           $pct = round(((float)$tb['revenue'] / $grandRev) * 100, 1);

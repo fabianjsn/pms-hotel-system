@@ -94,49 +94,46 @@ render_layout_start(
 
   <!-- KPI Cards -->
   <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-    <article class="relative overflow-hidden rounded-xl bg-white border border-amber-200 p-5 shadow-sm">
-      <div class="absolute top-0 left-0 right-0 h-1 bg-amber-500"></div>
+    <article class="rounded-xl bg-white border border-amber-200/80 p-5 shadow-xs">
       <div class="flex items-start justify-between">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-800">Vacant Dirty (VD)</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Vacant Dirty (VD)</span>
           <div class="mt-2 flex items-baseline gap-2">
-            <span class="font-headline font-extrabold text-3xl text-amber-700 tabular-nums"><?= $vdCount ?></span>
-            <span class="text-xs text-amber-700">Menunggu dibersihkan</span>
+            <span class="font-headline font-bold text-3xl text-amber-700 tabular-nums"><?= $vdCount ?></span>
+            <span class="text-xs text-amber-600/80">Menunggu dibersihkan</span>
           </div>
         </div>
-        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
           <span class="material-symbols-outlined">cleaning_services</span>
         </div>
       </div>
     </article>
 
-    <article class="relative overflow-hidden rounded-xl bg-white border border-red-200 p-5 shadow-sm">
-      <div class="absolute top-0 left-0 right-0 h-1 bg-red-600"></div>
+    <article class="rounded-xl bg-white border border-rose-200/80 p-5 shadow-xs">
       <div class="flex items-start justify-between">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-red-800">Out of Order (OOO)</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-rose-700">Out of Order (OOO)</span>
           <div class="mt-2 flex items-baseline gap-2">
-            <span class="font-headline font-extrabold text-3xl text-red-700 tabular-nums"><?= $oooCount ?></span>
-            <span class="text-xs text-red-700">Dalam perbaikan teknis</span>
+            <span class="font-headline font-bold text-3xl text-rose-700 tabular-nums"><?= $oooCount ?></span>
+            <span class="text-xs text-rose-600/80">Dalam perbaikan teknis</span>
           </div>
         </div>
-        <div class="w-10 h-10 rounded-lg bg-red-50 text-red-700 flex items-center justify-center">
+        <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
           <span class="material-symbols-outlined">build</span>
         </div>
       </div>
     </article>
 
-    <article class="relative overflow-hidden rounded-xl bg-white border border-emerald-200 p-5 shadow-sm">
-      <div class="absolute top-0 left-0 right-0 h-1 bg-emerald-600"></div>
+    <article class="rounded-xl bg-white border border-emerald-200/80 p-5 shadow-xs">
       <div class="flex items-start justify-between">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Siap Dijual (VC)</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Siap Dijual (VC)</span>
           <div class="mt-2 flex items-baseline gap-2">
-            <span class="font-headline font-extrabold text-3xl text-emerald-700 tabular-nums"><?= $vcCount ?></span>
-            <span class="text-xs text-emerald-700"><?= $doneToday ?> log selesai</span>
+            <span class="font-headline font-bold text-3xl text-emerald-700 tabular-nums"><?= $vcCount ?></span>
+            <span class="text-xs text-emerald-600/80"><?= $doneToday ?> log selesai</span>
           </div>
         </div>
-        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
           <span class="material-symbols-outlined">task_alt</span>
         </div>
       </div>
@@ -204,7 +201,7 @@ render_layout_start(
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="mark_vc">
                 <input type="hidden" name="room_id" value="<?= (int)$r['id'] ?>">
-                <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors">
                   <span class="material-symbols-outlined text-lg">check_circle</span>
                   <span>Ubah ke Vacant Clean (VC)</span>
                 </button>

@@ -298,7 +298,7 @@ render_layout_start(
         <span class="font-mono text-xs text-slate-500">Kode Booking Berikutnya: <strong class="text-indigo-700"><?= e($previewCode) ?></strong></span>
         <div class="flex gap-2">
           <button type="reset" onclick="setTimeout(refreshAvailability, 50)" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">Reset</button>
-          <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white font-semibold text-sm shadow-sm">
+          <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white font-semibold text-sm shadow-xs">
             <span class="material-symbols-outlined text-lg">save</span>
             <span>Simpan Reservasi</span>
           </button>
@@ -337,7 +337,7 @@ render_layout_start(
         </div>
       </div>
 
-      <div class="rounded-xl bg-slate-900 text-white p-4 flex items-center justify-between shadow-sm">
+      <div class="rounded-xl bg-slate-800 text-white p-4 flex items-center justify-between shadow-xs">
         <span class="text-sm font-semibold text-slate-200">Total Estimasi</span>
         <span id="sum-total" class="font-headline font-extrabold text-xl tabular-nums text-white">Rp 0</span>
       </div>

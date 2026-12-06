@@ -110,7 +110,7 @@ render_layout_start(
 
   <article class="max-w-4xl w-full mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
     <!-- Banner Header Hotel -->
-    <header class="bg-slate-900 text-white p-8 flex flex-wrap items-start justify-between gap-4">
+    <header class="bg-slate-800 text-white p-8 flex flex-wrap items-start justify-between gap-4">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-white/95 p-1.5 flex items-center justify-center shadow shrink-0">
           <img src="assets/logos/logo-alana-penida.png" alt="<?= e(HOTEL_NAME) ?>" class="w-full h-full object-contain">
@@ -234,7 +234,7 @@ render_layout_start(
               <button type="submit" name="action" value="update_charges" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-sm">
                 Hitung Ulang Charge
               </button>
-              <button type="submit" name="action" value="complete_checkout" onclick="return confirm('Proses Check-Out kamar <?= e($inv['nomor_kamar']) ?> sekarang? Status kamar otomatis menjadi Vacant Dirty (VD).')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1B3F7B] hover:bg-[#153263] text-white font-semibold text-sm shadow-sm">
+              <button type="submit" name="action" value="complete_checkout" onclick="return confirm('Proses Check-Out kamar <?= e($inv['nomor_kamar']) ?> sekarang? Status kamar otomatis menjadi Vacant Dirty (VD).')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white font-semibold text-sm shadow-xs">
                 <span class="material-symbols-outlined text-lg">check_circle</span>
                 <span>Proses Check-Out &amp; Set Vacant Dirty</span>
               </button>
