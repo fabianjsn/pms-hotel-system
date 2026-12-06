@@ -76,7 +76,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login Core PMS | <?= e(HOTEL_NAME) ?></title>
   <link rel="icon" type="image/png" href="assets/logos/logo-alana-penida.png">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('pms_theme');
+        if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     body {
@@ -92,9 +103,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; vertical-align: middle; }
+    html.dark body { background-color: #0F172A !important; color: #F1F5F9 !important; }
+    html.dark .bg-white { background-color: #1E293B !important; }
+    html.dark .border-slate-200, html.dark .border-slate-100 { border-color: #334155 !important; }
+    html.dark .text-slate-900 { color: #F1F5F9 !important; }
+    html.dark .text-slate-700 { color: #E2E8F0 !important; }
+    html.dark .text-slate-500, html.dark .text-slate-400 { color: #94A3B8 !important; }
+    html.dark input:not([type="submit"]):not([type="button"]) { background-color: #0F172A !important; border-color: #334155 !important; color: #F1F5F9 !important; }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 flex items-center justify-center p-4 sm:p-8">
+<body class="min-h-screen bg-slate-100 flex items-center justify-center p-4 sm:p-8 transition-colors duration-150">
 
   <main class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-slate-200 bg-white">
 
@@ -130,7 +148,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </section>
 
     <!-- Panel Kanan: Form Login -->
-    <section class="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center gap-6 bg-white">
+    <section class="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center gap-6 bg-white relative">
+      <button type="button" onclick="toggleLoginTheme()" title="Ganti Tema (Light / Dark)" aria-label="Ganti Tema" class="absolute top-6 right-6 w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-colors">
+        <span id="login-theme-icon" class="material-symbols-outlined text-[18px]">dark_mode</span>
+      </button>
       <div>
         <h2 class="font-headline font-bold text-2xl text-slate-900">Login Staf</h2>
         <p class="text-sm text-slate-500 mt-1">Silakan masuk menggunakan akun karyawan yang terdaftar.</p>
@@ -180,6 +201,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </main>
 
   <script>
+    function syncLoginTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const ico = document.getElementById('login-theme-icon');
+      if (ico) ico.textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function toggleLoginTheme() {
+      const html = document.documentElement;
+      const next = !html.classList.contains('dark');
+      html.classList.toggle('dark', next);
+      try { localStorage.setItem('pms_theme', next ? 'dark' : 'light'); } catch (e) {}
+      syncLoginTheme();
+    }
+    syncLoginTheme();
+
     function togglePass() {
       const inp = document.getElementById('login-pass');
       const ico = document.getElementById('pass-icon');

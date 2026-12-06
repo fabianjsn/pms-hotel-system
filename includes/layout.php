@@ -19,9 +19,20 @@ function render_head(string $pageTitle): void
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{$title}</title>
   <link rel="icon" type="image/png" href="assets/logos/logo-alana-penida.png">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('pms_theme');
+        if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -62,14 +73,82 @@ function render_head(string $pageTitle): void
       display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
       overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
     }
+
+    /* Dark Mode Theme Overrides (Soft Slate Palette) */
+    html.dark body { background-color: #0F172A !important; color: #F1F5F9 !important; }
+    html.dark .bg-white,
+    html.dark .bg-white\/60,
+    html.dark .bg-white\/80 { background-color: #1E293B !important; }
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-50\/50,
+    html.dark .bg-slate-50\/60,
+    html.dark .bg-slate-50\/70 { background-color: #162032 !important; }
+    html.dark .bg-slate-100 { background-color: #263348 !important; }
+    html.dark .border-slate-100,
+    html.dark .border-slate-200,
+    html.dark .border-slate-200\/60,
+    html.dark .border-slate-200\/70,
+    html.dark .border-slate-200\/80,
+    html.dark .border-slate-200\/90,
+    html.dark .border-slate-300 { border-color: #334155 !important; }
+    html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+
+    html.dark .text-slate-900,
+    html.dark .text-slate-800 { color: #F1F5F9 !important; }
+    html.dark .text-slate-700 { color: #E2E8F0 !important; }
+    html.dark .text-slate-600 { color: #CBD5E1 !important; }
+    html.dark .text-slate-500,
+    html.dark .text-slate-400 { color: #94A3B8 !important; }
+    html.dark .text-\[\#1B3F7B\] { color: #93C5FD !important; }
+
+    html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+    html.dark select,
+    html.dark textarea {
+      background-color: #0F172A !important;
+      border-color: #334155 !important;
+      color: #F1F5F9 !important;
+    }
+    html.dark input::placeholder,
+    html.dark textarea::placeholder { color: #64748B !important; }
+
+    html.dark .hover\:bg-slate-50:hover,
+    html.dark .hover\:bg-slate-50\/70:hover,
+    html.dark .hover\:bg-slate-100:hover { background-color: #263348 !important; }
+
+    /* Soft Status Flags in Dark Mode */
+    html.dark .bg-emerald-50, html.dark .bg-emerald-50\/70, html.dark .bg-emerald-50\/80, html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.14) !important; }
+    html.dark .border-emerald-200, html.dark .border-emerald-200\/70, html.dark .border-emerald-200\/80, html.dark .border-emerald-200\/90, html.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-600\/80 { color: #6EE7B7 !important; }
+
+    html.dark .bg-sky-50, html.dark .bg-sky-50\/70, html.dark .bg-sky-50\/80, html.dark .bg-sky-100,
+    html.dark .bg-blue-50, html.dark .bg-blue-100 { background-color: rgba(56, 189, 248, 0.14) !important; }
+    html.dark .border-sky-200, html.dark .border-sky-200\/70, html.dark .border-sky-200\/80, html.dark .border-sky-200\/90, html.dark .border-sky-300,
+    html.dark .border-blue-200 { border-color: rgba(56, 189, 248, 0.35) !important; }
+    html.dark .text-sky-700, html.dark .text-sky-800, html.dark .text-sky-900, html.dark .text-sky-600\/80, html.dark .text-sky-700\/75,
+    html.dark .text-blue-700, html.dark .text-blue-800 { color: #7DD3FC !important; }
+
+    html.dark .bg-amber-50, html.dark .bg-amber-50\/70, html.dark .bg-amber-50\/80, html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.14) !important; }
+    html.dark .border-amber-200, html.dark .border-amber-200\/70, html.dark .border-amber-200\/80, html.dark .border-amber-200\/90, html.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.35) !important; }
+    html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900, html.dark .text-amber-600\/80 { color: #FCD34D !important; }
+
+    html.dark .bg-rose-50, html.dark .bg-rose-50\/70, html.dark .bg-rose-50\/80, html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.14) !important; }
+    html.dark .border-rose-200, html.dark .border-rose-200\/70, html.dark .border-rose-200\/80, html.dark .border-rose-200\/90, html.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.35) !important; }
+    html.dark .text-rose-700, html.dark .text-rose-800, html.dark .text-rose-600\/80 { color: #FDA4AF !important; }
+
+    html.dark .bg-indigo-50, html.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.16) !important; }
+    html.dark .border-indigo-200 { border-color: rgba(99, 102, 241, 0.35) !important; }
+    html.dark .text-indigo-700, html.dark .text-indigo-800 { color: #A5B4FC !important; }
+
     @media print {
       .no-print { display: none !important; }
-      body { background: #ffffff !important; }
+      html.dark body, body { background: #ffffff !important; color: #0F172A !important; }
+      html.dark .bg-white { background-color: #ffffff !important; }
+      html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700 { color: #0F172A !important; }
       main { padding: 0 !important; }
     }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen antialiased">
+<body class="bg-slate-50 min-h-screen antialiased transition-colors duration-150">
 HTML;
 }
 
@@ -120,6 +199,9 @@ function render_layout_start(string $pageTitle, string $activeNav, string $heade
             <div class="text-[11px] text-slate-400 font-mono">Core PMS</div>
           </div>
         </div>
+        <button type="button" onclick="toggleDarkMode()" title="Ganti Tema (Light / Dark)" aria-label="Ganti Tema" class="p-2 rounded-lg bg-white/10 text-white hover:bg-white/20 mr-1">
+          <span class="material-symbols-outlined theme-toggle-icon text-[20px]">dark_mode</span>
+        </button>
         <button type="button" onclick="document.getElementById('mobile-sidebar').classList.toggle('hidden')" class="p-2 rounded-lg bg-white/10 text-white hover:bg-white/20" aria-label="Menu">
           <span class="material-symbols-outlined">menu</span>
         </button>
@@ -237,7 +319,10 @@ function render_layout_start(string $pageTitle, string $activeNav, string $heade
             <p class="text-xs sm:text-sm text-slate-500"><?= e($headerSubtitle) ?></p>
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="toggleDarkMode()" title="Ganti Tema (Light / Dark)" aria-label="Ganti Tema" class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors">
+              <span class="material-symbols-outlined theme-toggle-icon text-[18px]">dark_mode</span>
+            </button>
             <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
               <span class="material-symbols-outlined text-[17px] text-[#1B3F7B]">calendar_today</span>
               <span class="font-mono text-xs font-semibold tabular-nums"><?= e($todayDisplay) ?></span>
@@ -283,6 +368,22 @@ function render_layout_end(): void
         </footer>
       </div>
     </div>
+    <script>
+      function syncThemeIcons() {
+        const isDark = document.documentElement.classList.contains('dark');
+        document.querySelectorAll('.theme-toggle-icon').forEach(function (el) {
+          el.textContent = isDark ? 'light_mode' : 'dark_mode';
+        });
+      }
+      function toggleDarkMode() {
+        const html = document.documentElement;
+        const nextDark = !html.classList.contains('dark');
+        html.classList.toggle('dark', nextDark);
+        try { localStorage.setItem('pms_theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+        syncThemeIcons();
+      }
+      syncThemeIcons();
+    </script>
   </body>
 </html>
     <?php

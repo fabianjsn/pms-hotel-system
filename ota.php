@@ -177,7 +177,9 @@ render_layout_start(
               <div class="flex flex-col gap-1.5 min-w-0">
                 <div class="h-10 flex items-center">
                   <?php if ($bc['logo'] !== ''): ?>
-                    <img src="<?= e($bc['logo']) ?>" alt="Logo <?= e($ch['nama_channel']) ?>" class="max-h-8 max-w-[140px] w-auto object-contain">
+                    <div class="bg-white rounded-lg px-2 py-1 inline-flex items-center">
+                      <img src="<?= e($bc['logo']) ?>" alt="Logo <?= e($ch['nama_channel']) ?>" class="max-h-7 max-w-[130px] w-auto object-contain">
+                    </div>
                   <?php else: ?>
                     <span class="font-headline font-bold text-base text-slate-900"><?= e($ch['nama_channel']) ?></span>
                   <?php endif; ?>
@@ -245,7 +247,9 @@ render_layout_start(
             <tr class="hover:bg-slate-50/70">
               <td class="px-5 py-3">
                 <?php if ($logLogo !== ''): ?>
-                  <img src="<?= e($logLogo) ?>" alt="<?= e($ol['nama_channel']) ?>" class="h-5 max-w-[100px] w-auto object-contain">
+                  <div class="bg-white rounded-md px-2 py-0.5 inline-flex items-center">
+                    <img src="<?= e($logLogo) ?>" alt="<?= e($ol['nama_channel']) ?>" class="h-5 max-w-[95px] w-auto object-contain">
+                  </div>
                 <?php else: ?>
                   <span class="font-bold text-indigo-700"><?= e($ol['nama_channel']) ?></span>
                 <?php endif; ?>
