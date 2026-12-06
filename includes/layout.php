@@ -207,8 +207,8 @@ function render_layout_start(string $pageTitle, string $activeNav, string $heade
         </button>
       </div>
 
-      <!-- Sidebar Navigasi Profesional -->
-      <aside id="mobile-sidebar" class="no-print hidden lg:flex w-full lg:w-64 shrink-0 bg-slate-800 text-white flex-col justify-between border-r border-slate-700/60">
+      <!-- Sidebar Navigasi Profesional (Sticky / Fixed saat scroll) -->
+      <aside id="mobile-sidebar" class="no-print hidden lg:flex w-full lg:w-64 shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-800 text-white flex-col justify-between border-r border-slate-700/60">
         <div class="p-5 flex flex-col gap-6">
           <!-- Brand Header -->
           <a href="index.php" class="flex items-center gap-3 px-1 group">
@@ -325,7 +325,7 @@ function render_layout_start(string $pageTitle, string $activeNav, string $heade
             </button>
             <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
               <span class="material-symbols-outlined text-[17px] text-[#1B3F7B]">calendar_today</span>
-              <span class="font-mono text-xs font-semibold tabular-nums"><?= e($todayDisplay) ?></span>
+              <span class="font-mono text-xs font-semibold tabular-nums"><?= e($todayDisplay) ?> • WITA</span>
             </div>
             <?php if ($ctaButton): ?>
               <a href="<?= e($ctaButton['href']) ?>" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2B4C7E] hover:bg-[#223D66] text-white font-semibold text-sm shadow-xs transition-colors">
