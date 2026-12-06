@@ -1,13 +1,16 @@
 <?php
 /**
  * Konfigurasi Koneksi Database — The Alana Hotel Bali Core PMS
- * Host: localhost | User: root | Password: (kosong) | Database: pms
+ * Host: localhost | User: psnoefdd_pmsadmi | Database: psnoefdd_pms
  */
 
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
     http_response_code(403);
     exit('Forbidden');
 }
+
+// Set zona waktu default ke WITA (GMT+8)
+date_default_timezone_set('Asia/Makassar');
 
 // Nonaktifkan tampilan error ke browser untuk keamanan hosting publik; catat ke file log
 ini_set('display_errors', '0');
@@ -22,9 +25,9 @@ ini_set('log_errors', '1');
 ini_set('error_log', $logDir . DIRECTORY_SEPARATOR . 'app.log');
 
 define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'pms');
+define('DB_USER', 'psnoefdd_pmsadmi');
+define('DB_PASS', 'TyZJDU&Ntc&,bSJV');
+define('DB_NAME', 'psnoefdd_pms');
 define('DB_CHARSET', 'utf8mb4');
 
 define('HOTEL_NAME', 'The Alana Hotel Bali');
@@ -54,6 +57,7 @@ function get_db(): PDO
 
     try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+        $pdo->exec("SET time_zone = '+08:00'");
         return $pdo;
     } catch (PDOException $e) {
         log_app_error('DB_CONNECT', $e);
