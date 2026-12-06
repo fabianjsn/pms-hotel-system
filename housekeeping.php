@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/layout.php';
 
 $user = require_role(['admin', 'resepsionis', 'housekeeping']);
 $pdo = get_db();
+ensure_privacy_columns($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
@@ -75,6 +76,17 @@ $tasks = $pdo->query("
 
 $nonOccRooms = $pdo->query("SELECT id, nomor_kamar, status FROM rooms WHERE status != 'OCC' ORDER BY nomor_kamar ASC")->fetchAll();
 
+// Kamar OCC dengan status DND / Incognito agar Housekeeping aware
+$privacyRooms = $pdo->query("
+    SELECT r.nomor_kamar, r.lantai, rt.nama_tipe, res.is_dnd, res.is_incognito, res.tgl_checkout
+    FROM reservations res
+    JOIN rooms r ON r.id = res.room_id
+    JOIN room_types rt ON rt.id = r.room_type_id
+    WHERE res.status = 'Checked-In'
+      AND (res.is_dnd = 1 OR res.is_incognito = 1)
+    ORDER BY r.lantai ASC, r.nomor_kamar ASC
+")->fetchAll();
+
 $logs = $pdo->query("
     SELECT l.*, r.nomor_kamar, u.nama AS staff_name
     FROM housekeeping_logs l
@@ -139,6 +151,46 @@ render_layout_start(
       </div>
     </article>
   </section>
+
+  <!-- Info Kamar OCC dengan Status DND / Incognito -->
+  <?php if (!empty($privacyRooms)): ?>
+    <section class="bg-white rounded-2xl border border-rose-200/80 overflow-hidden shadow-xs">
+      <header class="px-6 py-3.5 border-b border-rose-100 bg-rose-50/50 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-rose-600 text-lg">do_not_disturb_on</span>
+          <h2 class="font-headline font-bold text-sm text-rose-900">Peringatan Privasi Kamar Terisi (DND / Incognito)</h2>
+        </div>
+        <span class="text-xs text-rose-700 font-medium"><?= count($privacyRooms) ?> kamar aktif meminta privasi — jangan mengetuk kamar berstatus DND</span>
+      </header>
+      <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <?php foreach ($privacyRooms as $pr): ?>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-base text-slate-900">Kamar <?= e($pr['nomor_kamar']) ?></span>
+                <span class="text-[11px] text-slate-500">Lt. <?= (int)$pr['lantai'] ?></span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5"><?= e($pr['nama_tipe']) ?> • Out <?= e(format_tanggal($pr['tgl_checkout'])) ?></div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <?php if (!empty($pr['is_dnd'])): ?>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                    <span class="material-symbols-outlined text-[13px]">do_not_disturb_on</span>
+                    DND — Jangan Diganggu
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($pr['is_incognito'])): ?>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                    <span class="material-symbols-outlined text-[13px]">visibility_off</span>
+                    Incognito — Privasi Tamu
+                  </span>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    </section>
+  <?php endif; ?>
 
   <!-- Antrean Tugas Housekeeping -->
   <section class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm">

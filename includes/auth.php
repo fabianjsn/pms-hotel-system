@@ -362,3 +362,37 @@ function get_hk_pending_count(PDO $pdo): int
 {
     return (int)$pdo->query("SELECT COUNT(*) FROM rooms WHERE status IN ('VD', 'OOO')")->fetchColumn();
 }
+
+function ensure_privacy_columns(PDO $pdo): void
+{
+    if (!empty($_SESSION['pms_privacy_cols_ok'])) {
+        return;
+    }
+    try {
+        $cols = $pdo->query("SHOW COLUMNS FROM reservations LIKE 'is_dnd'")->fetchAll();
+        if (empty($cols)) {
+            $pdo->exec('ALTER TABLE reservations ADD COLUMN is_dnd TINYINT(1) NOT NULL DEFAULT 0 AFTER sumber');
+        }
+        $cols2 = $pdo->query("SHOW COLUMNS FROM reservations LIKE 'is_incognito'")->fetchAll();
+        if (empty($cols2)) {
+            $pdo->exec('ALTER TABLE reservations ADD COLUMN is_incognito TINYINT(1) NOT NULL DEFAULT 0 AFTER is_dnd');
+        }
+        $_SESSION['pms_privacy_cols_ok'] = true;
+    } catch (Throwable $e) {
+        log_app_error('ENSURE_PRIVACY_COLS', $e);
+    }
+}
+
+function mask_guest_name(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name));
+    $masked = [];
+    foreach ($parts as $p) {
+        if ($p === '') {
+            continue;
+        }
+        $first = mb_substr($p, 0, 1);
+        $masked[] = $first . str_repeat('*', max(2, mb_strlen($p) - 1));
+    }
+    return $masked ? implode(' ', $masked) : 'Tamu Incognito';
+}

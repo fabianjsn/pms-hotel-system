@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/layout.php';
 
 $user = require_role(['admin', 'resepsionis']);
 $pdo = get_db();
+ensure_privacy_columns($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
@@ -18,9 +19,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $checkin  = trim($_POST['tgl_checkin'] ?? '');
         $checkout = trim($_POST['tgl_checkout'] ?? '');
         $roomId   = (int)($_POST['room_id'] ?? 0);
-        $status   = ($_POST['status'] ?? 'Booked') === 'Checked-In' ? 'Checked-In' : 'Booked';
-        $sumber   = sanitize_enum($_POST['sumber'] ?? 'Direct', ['Walk-In', 'Direct', 'Traveloka', 'Tiket.com', 'Booking.com', 'Agoda'], 'Direct');
-        $catatan  = trim($_POST['catatan_tamu'] ?? '');
+        $status      = ($_POST['status'] ?? 'Booked') === 'Checked-In' ? 'Checked-In' : 'Booked';
+        $sumber      = sanitize_enum($_POST['sumber'] ?? 'Direct', ['Walk-In', 'Direct', 'Traveloka', 'Tiket.com', 'Booking.com', 'Agoda'], 'Direct');
+        $isDnd       = isset($_POST['is_dnd']) ? 1 : 0;
+        $isIncognito = isset($_POST['is_incognito']) ? 1 : 0;
+        $catatan     = trim($_POST['catatan_tamu'] ?? '');
 
         if ($nik === '' || $nama === '' || $noHp === '' || $roomId <= 0) {
             set_flash('error', 'NIK, Nama Lengkap, No. HP, dan Pilihan Kamar wajib diisi.');
@@ -67,9 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare("
                 INSERT INTO reservations
-                (kode_booking, guest_id, room_id, user_id, tgl_checkin, tgl_checkout, jumlah_malam, harga_per_malam, pajak, total_bayar, status, sumber, catatan_tamu)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ")->execute([$kode, $guestId, $roomId, $user['id'], $checkin, $checkout, $nights, $rate, $tax, $total, $status, $sumber, $catatan ?: null]);
+                (kode_booking, guest_id, room_id, user_id, tgl_checkin, tgl_checkout, jumlah_malam, harga_per_malam, pajak, total_bayar, status, sumber, is_dnd, is_incognito, catatan_tamu)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ")->execute([$kode, $guestId, $roomId, $user['id'], $checkin, $checkout, $nights, $rate, $tax, $total, $status, $sumber, $isDnd, $isIncognito, $catatan ?: null]);
 
             if ($status === 'Checked-In') {
                 $pdo->prepare("UPDATE rooms SET status = 'OCC', catatan = NULL WHERE id = ?")->execute([$roomId]);
@@ -131,6 +134,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("UPDATE reservations SET status = 'Cancelled' WHERE id = ? AND status = 'Booked'");
         $stmt->execute([$resId]);
         set_flash('success', 'Reservasi berhasil dibatalkan. Jadwal kamar otomatis terbuka kembali.');
+        header('Location: reservations.php');
+        exit;
+    }
+
+    if ($action === 'toggle_dnd') {
+        $resId = (int)($_POST['reservation_id'] ?? 0);
+        $pdo->prepare("UPDATE reservations SET is_dnd = IF(is_dnd = 1, 0, 1) WHERE id = ? AND status IN ('Booked', 'Checked-In')")
+            ->execute([$resId]);
+        set_flash('success', 'Status Do Not Disturb (DND) tamu berhasil diperbarui.');
+        header('Location: reservations.php');
+        exit;
+    }
+
+    if ($action === 'toggle_incognito') {
+        $resId = (int)($_POST['reservation_id'] ?? 0);
+        $pdo->prepare("UPDATE reservations SET is_incognito = IF(is_incognito = 1, 0, 1) WHERE id = ? AND status IN ('Booked', 'Checked-In')")
+            ->execute([$resId]);
+        set_flash('success', 'Status Incognito (Privasi Tamu) berhasil diperbarui.');
         header('Location: reservations.php');
         exit;
     }
@@ -291,6 +312,31 @@ render_layout_start(
             <span class="text-xs font-semibold text-slate-700">Catatan Permintaan Khusus (Opsional)</span>
             <input name="catatan_tamu" type="text" placeholder="Contoh: Non-smoking, honeymoon setup, late check-in" class="rounded-xl border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-indigo-600 focus:ring-indigo-600">
           </label>
+
+          <!-- Opsi Privasi Tamu: DND & Incognito -->
+          <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-slate-100/70 transition-colors">
+              <input name="is_dnd" type="checkbox" value="1" class="mt-0.5 rounded border-slate-300 text-[#2B4C7E] focus:ring-[#2B4C7E]">
+              <div class="flex flex-col">
+                <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-rose-600">do_not_disturb_on</span>
+                  <span>Aktifkan DND (Do Not Disturb)</span>
+                </span>
+                <span class="text-[11px] text-slate-500">Tandai agar Housekeeping &amp; staf tidak mengetuk atau mengganggu kamar.</span>
+              </div>
+            </label>
+
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-slate-100/70 transition-colors">
+              <input name="is_incognito" type="checkbox" value="1" class="mt-0.5 rounded border-slate-300 text-[#2B4C7E] focus:ring-[#2B4C7E]">
+              <div class="flex flex-col">
+                <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-indigo-600">visibility_off</span>
+                  <span>Aktifkan Incognito (Privasi)</span>
+                </span>
+                <span class="text-[11px] text-slate-500">Samarkan nama tamu pada Room Rack &amp; monitor publik demi privasi.</span>
+              </div>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -417,16 +463,48 @@ render_layout_start(
                   <?= e(format_rupiah($res['total_bayar'])) ?>
                 </td>
                 <td class="px-5 py-3.5">
-                  <span class="px-2.5 py-1 rounded-full text-xs font-bold <?= $stBadge ?>"><?= e($res['status']) ?></span>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold <?= $stBadge ?>"><?= e($res['status']) ?></span>
+                    <?php if (!empty($res['is_dnd'])): ?>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold" title="Do Not Disturb Aktif">
+                        <span class="material-symbols-outlined text-[12px]">do_not_disturb_on</span>DND
+                      </span>
+                    <?php endif; ?>
+                    <?php if (!empty($res['is_incognito'])): ?>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold" title="Mode Privasi Incognito Aktif">
+                        <span class="material-symbols-outlined text-[12px]">visibility_off</span>Incognito
+                      </span>
+                    <?php endif; ?>
+                  </div>
                 </td>
                 <td class="px-5 py-3.5 text-right">
-                  <div class="inline-flex items-center gap-1.5">
+                  <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    <?php if (in_array($res['status'], ['Booked', 'Checked-In'], true)): ?>
+                      <form method="POST" action="reservations.php" class="inline">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="toggle_dnd">
+                        <input type="hidden" name="reservation_id" value="<?= (int)$res['id'] ?>">
+                        <button type="submit" title="<?= !empty($res['is_dnd']) ? 'Nonaktifkan DND' : 'Aktifkan DND' ?>"
+                          class="px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors <?= !empty($res['is_dnd']) ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100' : 'border-slate-200 text-slate-600 hover:bg-slate-100' ?>">
+                          <?= !empty($res['is_dnd']) ? 'DND: ON' : 'DND: OFF' ?>
+                        </button>
+                      </form>
+                      <form method="POST" action="reservations.php" class="inline">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="toggle_incognito">
+                        <input type="hidden" name="reservation_id" value="<?= (int)$res['id'] ?>">
+                        <button type="submit" title="<?= !empty($res['is_incognito']) ? 'Nonaktifkan Incognito' : 'Aktifkan Incognito' ?>"
+                          class="px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors <?= !empty($res['is_incognito']) ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100' : 'border-slate-200 text-slate-600 hover:bg-slate-100' ?>">
+                          <?= !empty($res['is_incognito']) ? 'Incognito: ON' : 'Incognito: OFF' ?>
+                        </button>
+                      </form>
+                    <?php endif; ?>
                     <?php if ($res['status'] === 'Booked'): ?>
                       <form method="POST" action="reservations.php" class="inline">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="checkin_booked">
                         <input type="hidden" name="reservation_id" value="<?= (int)$res['id'] ?>">
-                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Check-In</button>
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">Check-In</button>
                       </form>
                       <form method="POST" action="reservations.php" class="inline" onsubmit="return confirm('Batalkan reservasi <?= e($res['kode_booking']) ?>?')">
                         <?= csrf_field() ?>
@@ -435,7 +513,7 @@ render_layout_start(
                         <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Batal</button>
                       </form>
                     <?php elseif ($res['status'] === 'Checked-In'): ?>
-                      <a href="checkout.php?id=<?= (int)$res['id'] ?>" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Check-Out &amp; Invoice</a>
+                      <a href="checkout.php?id=<?= (int)$res['id'] ?>" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold">Check-Out &amp; Invoice</a>
                     <?php elseif ($res['status'] === 'Checked-Out'): ?>
                       <a href="checkout.php?id=<?= (int)$res['id'] ?>" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Lihat Invoice</a>
                     <?php endif; ?>
