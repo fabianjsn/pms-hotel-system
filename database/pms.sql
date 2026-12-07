@@ -92,9 +92,12 @@ CREATE TABLE housekeeping_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     room_id INT NOT NULL,
     user_id INT NULL,
+    username VARCHAR(50) NULL,
     status_sebelum ENUM('VC', 'OCC', 'VD', 'OOO') NOT NULL,
     status_sesudah ENUM('VC', 'OCC', 'VD', 'OOO') NOT NULL,
+    kategori_temuan VARCHAR(50) NOT NULL DEFAULT 'Normal',
     catatan VARCHAR(255) NULL,
+    bukti_foto VARCHAR(255) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_hk_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_hk_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL
@@ -1096,11 +1099,11 @@ INSERT INTO reservations (id, kode_booking, guest_id, room_id, user_id, tgl_chec
 (167, 'ALN-2611-167', 48, 73, 2, '2026-11-22', '2026-11-24', 2, 550000.00, 15000.00, 0.00, 'PABX', 110000, 1210000, 'Checked-Out', 'Booking.com', 0, 0, NULL, '2026-11-24 11:30:00'),
 (168, 'ALN-2611-168', 49, 75, 2, '2026-11-23', '2026-11-26', 3, 550000.00, 15000.00, 0.00, 'PABX', 165000, 1815000, 'Checked-Out', 'Agoda', 0, 0, NULL, '2026-11-26 11:30:00');
 
-INSERT INTO housekeeping_logs (room_id, user_id, status_sebelum, status_sesudah, catatan, created_at) VALUES
-(1, 3, 'VD', 'VC', 'Pembersihan menyeluruh & sanitasi selesai', '2026-12-06 08:30:00'),
-(4, 5, 'VD', 'VC', 'Sprei diganti, minibar terisi penuh', '2026-12-06 09:15:00'),
-(6, 3, 'VD', 'VC', 'Siap untuk tamu VIP mendatang', '2026-12-06 10:05:00'),
-(12, 5, 'VD', 'VC', 'Deep cleaning selesai', '2026-12-06 10:45:00');
+INSERT INTO housekeeping_logs (room_id, user_id, username, status_sebelum, status_sesudah, kategori_temuan, catatan, created_at) VALUES
+(1, 3, 'alana-hk', 'VD', 'VC', 'Normal', 'Pembersihan menyeluruh & sanitasi selesai', '2026-12-06 08:30:00'),
+(4, 5, 'dedi.hk', 'VD', 'VC', 'Normal', 'Sprei diganti, minibar terisi penuh', '2026-12-06 09:15:00'),
+(6, 3, 'alana-hk', 'VD', 'VC', 'Normal', 'Siap untuk tamu VIP mendatang', '2026-12-06 10:05:00'),
+(12, 5, 'dedi.hk', 'VD', 'VC', 'Normal', 'Deep cleaning selesai', '2026-12-06 10:45:00');
 
 INSERT INTO ota_channels (id, nama_channel, kode_channel, status_koneksi, komisi_persen, api_endpoint, last_sync) VALUES
 (1, 'Traveloka', 'TRV', 'Connected', 15.00, 'https://partner-api.traveloka.com/v2/alana-bali', '2026-12-06 11:45:00'),

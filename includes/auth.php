@@ -396,3 +396,24 @@ function mask_guest_name(string $name): string
     }
     return $masked ? implode(' ', $masked) : 'Tamu Incognito';
 }
+
+function ensure_hk_log_columns(PDO $pdo): void
+{
+    if (!empty($_SESSION['pms_hk_cols_ok'])) {
+        return;
+    }
+    try {
+        if (empty($pdo->query("SHOW COLUMNS FROM housekeeping_logs LIKE 'username'")->fetchAll())) {
+            $pdo->exec('ALTER TABLE housekeeping_logs ADD COLUMN username VARCHAR(50) NULL AFTER user_id');
+        }
+        if (empty($pdo->query("SHOW COLUMNS FROM housekeeping_logs LIKE 'kategori_temuan'")->fetchAll())) {
+            $pdo->exec("ALTER TABLE housekeeping_logs ADD COLUMN kategori_temuan VARCHAR(50) NOT NULL DEFAULT 'Normal' AFTER status_sesudah");
+        }
+        if (empty($pdo->query("SHOW COLUMNS FROM housekeeping_logs LIKE 'bukti_foto'")->fetchAll())) {
+            $pdo->exec('ALTER TABLE housekeeping_logs ADD COLUMN bukti_foto VARCHAR(255) NULL AFTER catatan');
+        }
+        $_SESSION['pms_hk_cols_ok'] = true;
+    } catch (Throwable $e) {
+        log_app_error('ENSURE_HK_COLS', $e);
+    }
+}
